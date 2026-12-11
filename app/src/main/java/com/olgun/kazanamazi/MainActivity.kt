@@ -192,7 +192,7 @@ class MainActivity:ComponentActivity(){
       }
       item {
        Button(onClick={open("add")},shape=RoundedCornerShape(24.dp),
-        colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFC62828),contentColor=Color.White),
+        colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFC62828),contentColor=Color.Black),
         contentPadding=PaddingValues(horizontal=14.dp,vertical=3.dp),
         modifier=Modifier.height(34.dp)){
         Text("Nafile Ekle",fontSize=13.sp)
