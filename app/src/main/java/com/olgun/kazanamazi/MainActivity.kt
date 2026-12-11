@@ -135,8 +135,7 @@ class MainActivity:ComponentActivity(){
              open("delete",g.id)
              waitForUpOrCancellation()
             } else if(released!=null){open("rename",g.id)}
-           }}.padding(10.dp)){Text("İsim Düzenle",color=green,fontSize=14.sp)}
-          TextButton(onClick={open("setGoal",g.id)}){Text("Borç Gir")}
+           }}.padding(10.dp)){Text("İsmi Düzenle/Sil",color=green,fontSize=14.sp)}
           TextButton(onClick={open("delete",g.id)}){Text("Sil")}
          }
          prayers.forEachIndexed{j,p->
