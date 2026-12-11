@@ -2,6 +2,15 @@ package com.olgun.kazanamazi
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
@@ -63,6 +72,9 @@ class MainActivity:ComponentActivity(){
   val store=Store(this)
   setContent {
    val initial=remember{store.read()}
+   val backupLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+    if(uri!=null) try { contentResolver.openOutputStream(uri)?.use{it.write(store.export().toByteArray(Charsets.UTF_8))} } catch (_:Exception){}
+   }
    var debts by remember{mutableStateOf(initial.first)}
    var goals by remember{mutableStateOf(initial.second)}
    var expanded by remember{mutableStateOf<Long?>(null)}
@@ -81,14 +93,16 @@ class MainActivity:ComponentActivity(){
     Column(Modifier.fillMaxSize().background(Color.White)){
      Box(Modifier.fillMaxWidth().background(green).padding(vertical=16.dp),contentAlignment=Alignment.Center){
       Text("Namaz Borcu",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,
-       modifier=Modifier.pointerInput(Unit){detectTapGestures(onLongPress={
-        val intent=Intent(Intent.ACTION_SEND).apply {
-         type="application/json"
-         putExtra(Intent.EXTRA_TEXT,store.export())
-         putExtra(Intent.EXTRA_SUBJECT,"Namaz Borcu Yedeği")
+       modifier=Modifier.pointerInput(Unit){awaitEachGesture {
+        awaitFirstDown(requireUnconsumed=false)
+        val released=withTimeoutOrNull(3000L){waitForUpOrCancellation()}
+        if(released==null){
+         val vibrator=getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+         vibrator.vibrate(VibrationEffect.createOneShot(35L,VibrationEffect.DEFAULT_AMPLITUDE))
+         backupLauncher.launch("Namaz-Borcu-Yedek.json")
+         waitForUpOrCancellation()
         }
-        startActivity(Intent.createChooser(intent,"Yedeği paylaş / Drive'a kaydet"))
-       })})
+       }}
      }
      LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=14.dp),contentPadding=PaddingValues(vertical=16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
       item {Text("Nafile Namazı Borcu",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color.Black)}
