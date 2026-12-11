@@ -7,7 +7,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -29,3 +29,15 @@ jobs:
         with:
           name: Kaza-namazi
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish standalone APK to repository
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p downloads
+          cp app/build/outputs/apk/debug/app-debug.apk downloads/Kaza-namazi.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f downloads/Kaza-namazi.apk
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish installable APK [skip ci]"
+            git push origin HEAD:main
+          fi
