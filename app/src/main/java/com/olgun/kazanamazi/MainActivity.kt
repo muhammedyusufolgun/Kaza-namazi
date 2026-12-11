@@ -202,10 +202,21 @@ class MainActivity:ComponentActivity(){
       item {
        Column {
         prayers.forEachIndexed{i,p->PrayerRow(p,debts[i]){open("kazaDone",null,i)}}
-        Button(onClick={open("kazaSet")},shape=RoundedCornerShape(22.dp),
-         colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFD8ECFF),contentColor=Color.Black),
-         contentPadding=PaddingValues(horizontal=13.dp,vertical=2.dp),
-         modifier=Modifier.padding(top=5.dp).height(32.dp)){Text("Borç Gir",fontSize=13.sp)}
+        Box(Modifier.padding(top=5.dp).background(Color(0xFF1976D2),RoundedCornerShape(18.dp))
+         .pointerInput(Unit){awaitEachGesture {
+          awaitFirstDown(requireUnconsumed=false)
+          val released=withTimeoutOrNull(3000L){waitForUpOrCancellation()}
+          if(released==null){
+           try {
+            val vibrator=getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            if(vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createOneShot(35L,VibrationEffect.DEFAULT_AMPLITUDE))
+           } catch (_:Exception){}
+           open("kazaSet")
+           waitForUpOrCancellation()
+          }
+         }}.padding(horizontal=10.dp,vertical=5.dp)){
+         Text("Borç Gir",fontSize=12.sp,color=Color.White)
+        }
         Spacer(Modifier.height(12.dp))
         Text("Muhammed Yusuf OLGUN",modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center,fontSize=11.sp,color=Color(0xFFD6D9DC))
        }
