@@ -66,20 +66,12 @@ class MainActivity: ComponentActivity() {
    MaterialTheme(colorScheme=lightColorScheme(primary=green)) {
     Column(Modifier.fillMaxSize().background(Color(0xFFF4F8F5))) {
      Column(Modifier.fillMaxWidth().background(green).padding(18.dp)) {
-      Text("☪ Kaza Namazı",fontSize=27.sp,color=Color.White,fontWeight=FontWeight.Bold)
+      Text("☪ Kaza Namazı",fontSize=24.sp,color=Color.White,fontWeight=FontWeight.Bold)
       Text(page,color=Color.White)
      }
      LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
       when(page) {
        "Ana Sayfa" -> {
-        item { Panel("Kaza Namazı Borçları") {
-         prayers.forEachIndexed { i,p -> Row(Modifier.fillMaxWidth().padding(5.dp),horizontalArrangement=Arrangement.SpaceBetween) { Text(p);Text("${debts[i]}",fontWeight=FontWeight.Bold) } }
-         Text("Toplam kalan: ${debts.sum()} namaz",color=green,fontWeight=FontWeight.Bold)
-         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-          Button(onClick={action="Borç Ekle";page="Kaza İşlemi"},modifier=Modifier.weight(1f)){Text("Borç Ekle")}
-          Button(onClick={action="Kılınan Ekle";page="Kaza İşlemi"},modifier=Modifier.weight(1f)){Text("Kılınan Ekle")}
-         }
-        } }
         item { Panel("Nafile Hedefleri (Kaza Borcundan Ayrı)") {
          if(goals.isEmpty()) Text("Henüz nafile hedefi yok.")
          goals.forEach { g ->
@@ -91,6 +83,15 @@ class MainActivity: ComponentActivity() {
          }
          Button(onClick={editing=null;title="";days="30";daily=List(6){1};page="Hedef Düzenle"}){Text("+ Nafile Hedefi Ekle")}
         } }
+        item { Panel("Kaza Namazı Borçları") {
+         prayers.forEachIndexed { i,p -> Row(Modifier.fillMaxWidth().padding(5.dp),horizontalArrangement=Arrangement.SpaceBetween) { Text(p);Text("${debts[i]}",fontWeight=FontWeight.Bold) } }
+         Text("Toplam kalan: ${debts.sum()} namaz",color=green,fontWeight=FontWeight.Bold)
+         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+          Button(onClick={action="Borç Ekle";page="Kaza İşlemi"},modifier=Modifier.weight(1f)){Text("Borç Ekle")}
+          Button(onClick={action="Kılınan Ekle";page="Kaza İşlemi"},modifier=Modifier.weight(1f)){Text("Kılınan Ekle")}
+         }
+        } }
+        
        }
        "Kaza İşlemi" -> {
         item { Panel(action) {
