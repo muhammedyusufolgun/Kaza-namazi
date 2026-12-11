@@ -152,7 +152,7 @@ class MainActivity:ComponentActivity(){
        })
      }
      LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=14.dp),contentPadding=PaddingValues(vertical=16.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-      item {Text("Nafile Namazı Borcu",modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center,fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color(0xFFC62828))}
+      item {Text("Nafile Namazı",modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center,fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color(0xFFC62828))}
       items(goals.size){i->
        val g=goals[i]
        Column {
@@ -192,13 +192,13 @@ class MainActivity:ComponentActivity(){
       }
       item {
        Button(onClick={open("add")},shape=RoundedCornerShape(24.dp),
-        colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFC62828),contentColor=Color.Black),
-        contentPadding=PaddingValues(horizontal=14.dp,vertical=3.dp),
-        modifier=Modifier.height(34.dp)){
+        colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFC62828),contentColor=Color.White),
+        contentPadding=PaddingValues(horizontal=9.dp,vertical=0.dp),
+        modifier=Modifier.height(28.dp)){
         Text("Nafile Ekle",fontSize=13.sp)
        }
       }
-      item {Spacer(Modifier.height(28.dp));Text("Kaza Namazı Borçları",modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center,fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color(0xFF1976D2))}
+      item {Spacer(Modifier.height(28.dp));Text("Kaza Namazı",modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center,fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color(0xFF1976D2))}
       item {
        Column {
         prayers.forEachIndexed{i,p->PrayerRow(p,debts[i]){open("kazaDone",null,i)}}
