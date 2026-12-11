@@ -34,7 +34,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private val green=Color(0xFF006B45)
-private val lightGreen=Color(0xFFD8F2DF)
+private val lightGreen=Color(0xFFFFD9D9)
 private val prayers=listOf("Sabah","Öğle","İkindi","Akşam","Yatsı","Vitir")
 private data class Goal(val id:Long,val title:String,val remaining:List<Int>)
 private class Store(private val activity:ComponentActivity){
@@ -106,7 +106,7 @@ class MainActivity:ComponentActivity(){
        }})
      }
      LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=14.dp),contentPadding=PaddingValues(vertical=16.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-      item {Text("Nafile Namazı Borcu",modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center,fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color.Black)}
+      item {Text("Nafile Namazı Borcu",modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center,fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color(0xFFC62828))}
       items(goals.size){i->
        val g=goals[i]
        Column {
@@ -122,7 +122,7 @@ class MainActivity:ComponentActivity(){
          }}.padding(vertical=5.dp),
          verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
          Text(g.title,fontWeight=FontWeight.SemiBold,color=Color.Black,modifier=Modifier.weight(1f))
-         Text("${g.remaining.sum()}  ${if(expanded==g.id)"▴" else "▾"}",color=green)
+         Text("${g.remaining.sum()}  ${if(expanded==g.id)"▴" else "▾"}",color=Color.Black)
         }
         if(expanded==g.id){
          Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -135,7 +135,7 @@ class MainActivity:ComponentActivity(){
              open("delete",g.id)
              waitForUpOrCancellation()
             } else if(released!=null){open("rename",g.id)}
-           }}.padding(10.dp)){Text("İsmi Düzenle/Sil",color=green,fontSize=14.sp)}
+           }}.padding(10.dp)){Text("İsmi Düzenle/Sil",color=Color.Black,fontSize=14.sp)}
          }
          prayers.forEachIndexed{j,p->
           PrayerRow(p,g.remaining[j]){open("nafileDone",g.id,j)}
@@ -146,7 +146,7 @@ class MainActivity:ComponentActivity(){
       }
       item {
        Button(onClick={open("add")},shape=RoundedCornerShape(24.dp),
-        colors=ButtonDefaults.buttonColors(containerColor=lightGreen,contentColor=Color.Black),
+        colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFC62828),contentColor=Color.White),
         contentPadding=PaddingValues(horizontal=14.dp,vertical=3.dp),
         modifier=Modifier.height(34.dp)){
         Text("Nafile Ekle",fontSize=13.sp)
@@ -157,14 +157,15 @@ class MainActivity:ComponentActivity(){
        Column {
         prayers.forEachIndexed{i,p->PrayerRow(p,debts[i]){open("kazaDone",null,i)}}
         Button(onClick={open("kazaSet")},shape=RoundedCornerShape(22.dp),
-         colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFD9F3EA),contentColor=Color.Black),
+         colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFD8ECFF),contentColor=Color.Black),
          contentPadding=PaddingValues(horizontal=13.dp,vertical=2.dp),
          modifier=Modifier.padding(top=5.dp).height(32.dp)){Text("Borç Gir",fontSize=13.sp)}
+        Spacer(Modifier.height(12.dp))
+        Text("Muhammed Yusuf OLGUN",modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center,fontSize=11.sp,color=Color(0xFFD6D9DC))
        }
       }
      }
-     Text("Muhammed Yusuf OLGUN",modifier=Modifier.fillMaxWidth().padding(bottom=7.dp),
-      textAlign=TextAlign.Center,fontSize=11.sp,color=Color(0xFFCED1D3))
+
     }
     if(dialog.isNotEmpty()){
      val kind=dialog
@@ -215,7 +216,7 @@ class MainActivity:ComponentActivity(){
  Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(horizontal=10.dp,vertical=6.dp),
   horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
   Text(name,color=Color.Black)
-  Text(count.toString(),fontWeight=FontWeight.Bold,color=green)
+  Text(count.toString(),fontWeight=FontWeight.Bold,color=Color.Black)
  }
  HorizontalDivider(color=Color(0xFFF0F0F0))
 }
