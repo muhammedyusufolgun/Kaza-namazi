@@ -88,10 +88,11 @@ class MainActivity:ComponentActivity(){
    fun open(kind:String,id:Long?=null,index:Int=0){
     dialog=kind;target=id;prayer=index;amount="";confirm=0
     title=goals.find{it.id==id}?.title ?: ""
+     if(kind=="rename") amount=goals.find{it.id==id}?.remaining?.firstOrNull()?.toString() ?: "0"
    }
    MaterialTheme(colorScheme=lightColorScheme(primary=green)){
-    Column(Modifier.fillMaxSize().background(Color.White)){
-     Box(Modifier.fillMaxWidth().background(green).padding(vertical=16.dp),contentAlignment=Alignment.Center){
+    Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding()){
+     Box(Modifier.fillMaxWidth().background(green).padding(top=44.dp,bottom=16.dp),contentAlignment=Alignment.Center){
       Text("Namaz Borcu",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,
        modifier=Modifier.pointerInput(Unit){awaitEachGesture {
         awaitFirstDown(requireUnconsumed=false)
@@ -109,14 +110,32 @@ class MainActivity:ComponentActivity(){
       items(goals.size){i->
        val g=goals[i]
        Column {
-        Row(Modifier.fillMaxWidth().clickable{expanded=if(expanded==g.id)null else g.id}.padding(vertical=10.dp),
+        Row(Modifier.fillMaxWidth().pointerInput(g.id){awaitEachGesture {
+          awaitFirstDown(requireUnconsumed=false)
+          val released=withTimeoutOrNull(2000L){waitForUpOrCancellation()}
+          if(released==null){
+           val vibrator=getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+           vibrator.vibrate(VibrationEffect.createOneShot(35L,VibrationEffect.DEFAULT_AMPLITUDE))
+           open("rename",g.id)
+           waitForUpOrCancellation()
+          } else if(released!=null){expanded=if(expanded==g.id)null else g.id}
+         }}.padding(vertical=10.dp),
          verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
          Text(g.title,fontWeight=FontWeight.SemiBold,color=Color.Black,modifier=Modifier.weight(1f))
          Text("${g.remaining.sum()}  ${if(expanded==g.id)"▴" else "▾"}",color=green)
         }
         if(expanded==g.id){
          Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-          TextButton(onClick={open("rename",g.id)}){Text("İsim Düzenle")}
+          Box(Modifier.pointerInput(g.id){awaitEachGesture {
+            awaitFirstDown(requireUnconsumed=false)
+            val released=withTimeoutOrNull(5000L){waitForUpOrCancellation()}
+            if(released==null){
+             val vibrator=getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+             vibrator.vibrate(VibrationEffect.createOneShot(35L,VibrationEffect.DEFAULT_AMPLITUDE))
+             open("delete",g.id)
+             waitForUpOrCancellation()
+            } else if(released!=null){open("rename",g.id)}
+           }}.padding(10.dp)){Text("İsim Düzenle",color=green,fontSize=14.sp)}
           TextButton(onClick={open("setGoal",g.id)}){Text("Borç Gir")}
           TextButton(onClick={open("delete",g.id)}){Text("Sil")}
          }
@@ -157,7 +176,7 @@ class MainActivity:ComponentActivity(){
         if(kind=="add"||kind=="rename"){
          OutlinedTextField(title,{title=it},label={Text("Başlık")},singleLine=true)
         }
-        if(kind=="add"||kind=="setGoal"||kind=="kazaSet"||kind=="nafileDone"||kind=="kazaDone"){
+        if(kind=="add"||kind=="rename"||kind=="setGoal"||kind=="kazaSet"||kind=="nafileDone"||kind=="kazaDone"){
          OutlinedTextField(amount,{amount=it.filter(Char::isDigit)},label={Text(if(kind.endsWith("Done"))"Kılınan adet" else "Borç")},singleLine=true,
           keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
         }
@@ -168,13 +187,13 @@ class MainActivity:ComponentActivity(){
       confirmButton={
        TextButton(onClick={
         val n=amount.toIntOrNull()
-        val valid=when(kind){"add"->title.isNotBlank() && n!=null && n>=0;"rename"->title.isNotBlank();"delete"->true;else->n!=null && n>=0}
+        val valid=when(kind){"add"->title.isNotBlank() && n!=null && n>=0;"rename"->title.isNotBlank() && n!=null && n>=0;"delete"->true;else->n!=null && n>=0}
         if(valid){
          if(confirm==0){confirm=1}
          else {
           when(kind){
            "add"->{val id=System.currentTimeMillis();persist(g=goals+Goal(id,title.trim(),List(6){n!!}));expanded=id}
-           "rename"->persist(g=goals.map{if(it.id==target)it.copy(title=title.trim()) else it})
+           "rename"->persist(g=goals.map{if(it.id==target)it.copy(title=title.trim(),remaining=List(6){n!!}) else it})
            "delete"->{persist(g=goals.filterNot{it.id==target});expanded=null}
            "setGoal"->persist(g=goals.map{if(it.id==target)it.copy(remaining=List(6){n!!}) else it})
            "kazaSet"->persist(d=List(6){n!!})
