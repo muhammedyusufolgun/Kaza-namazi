@@ -158,13 +158,17 @@ class MainActivity:ComponentActivity(){
        Column {
         Row(Modifier.fillMaxWidth().pointerInput(g.id){awaitEachGesture {
           awaitFirstDown(requireUnconsumed=false)
-          val released=withTimeoutOrNull(2000L){waitForUpOrCancellation()}
+          val released=withTimeoutOrNull(3000L){waitForUpOrCancellation()}
           if(released==null){
-           try { val vibrator=getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-           if(vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createOneShot(35L,VibrationEffect.DEFAULT_AMPLITUDE)) } catch (_:Exception) {}
-           open("rename",g.id)
+           try {
+            val vibrator=getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            if(vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createOneShot(35L,VibrationEffect.DEFAULT_AMPLITUDE))
+           } catch (_:Exception){}
+           open("delete",g.id)
            waitForUpOrCancellation()
-          } else if(released!=null){expanded=if(expanded==g.id)null else g.id}
+          } else {
+           expanded=if(expanded==g.id)null else g.id
+          }
          }}.padding(vertical=5.dp),
          verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
          Text(g.title,fontWeight=FontWeight.SemiBold,color=Color.Black,modifier=Modifier.weight(1f))
@@ -174,14 +178,16 @@ class MainActivity:ComponentActivity(){
          Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
           Box(Modifier.pointerInput(g.id){awaitEachGesture {
             awaitFirstDown(requireUnconsumed=false)
-            val released=withTimeoutOrNull(5000L){waitForUpOrCancellation()}
+            val released=withTimeoutOrNull(3000L){waitForUpOrCancellation()}
             if(released==null){
-             val vibrator=getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-             vibrator.vibrate(VibrationEffect.createOneShot(35L,VibrationEffect.DEFAULT_AMPLITUDE))
-             open("delete",g.id)
+             try {
+              val vibrator=getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+              if(vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createOneShot(35L,VibrationEffect.DEFAULT_AMPLITUDE))
+             } catch (_:Exception){}
+             open("rename",g.id)
              waitForUpOrCancellation()
-            } else if(released!=null){open("rename",g.id)}
-           }}.padding(10.dp)){Text("İsmi Düzenle/Sil",color=Color.Black,fontSize=14.sp)}
+            }
+           }}.padding(10.dp)){Text("İsmi Düzenle",color=Color.Black,fontSize=14.sp)}
          }
          prayers.forEachIndexed{j,p->
           PrayerRow(p,g.remaining[j]){open("nafileDone",g.id,j)}
