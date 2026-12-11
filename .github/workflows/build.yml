@@ -25,15 +25,17 @@ jobs:
           gradle-version: '8.9'
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
+      - name: Rename APK
+        run: mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Kaza-Namazi.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Kaza-namazi
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Kaza-Namazi
+          path: app/build/outputs/apk/debug/Kaza-Namazi.apk
       - name: Publish standalone APK to repository
         if: github.ref == 'refs/heads/main'
         run: |
           mkdir -p downloads
-          cp app/build/outputs/apk/debug/app-debug.apk downloads/Kaza-namazi.apk
+          cp app/build/outputs/apk/debug/Kaza-Namazi.apk downloads/Kaza-Namazi.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f downloads/Kaza-namazi.apk
