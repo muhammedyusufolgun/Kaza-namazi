@@ -1,184 +1,189 @@
 package com.olgun.kazanamazi
 
-import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val green = Color(0xFF006B45)
-private val prayers = listOf("Sabah", "Öğle", "İkindi", "Akşam", "Yatsı", "Vitir")
-private data class Goal(val id: Long, val title: String, val days: Int, val daily: List<Int>, val done: List<Int>)
-private class Store(private val activity: Activity) {
- private val prefs = activity.getSharedPreferences("prayer_data",0)
- fun read(): Pair<List<Int>,List<Goal>> {
+private val green=Color(0xFF006B45)
+private val lightGreen=Color(0xFFD8F2DF)
+private val prayers=listOf("Sabah","Öğle","İkindi","Akşam","Yatsı","Vitir")
+private data class Goal(val id:Long,val title:String,val remaining:List<Int>)
+private class Store(private val activity:ComponentActivity){
+ private val prefs=activity.getSharedPreferences("prayer_data",0)
+ fun read():Pair<List<Int>,List<Goal>> {
   return try {
    val root=JSONObject(prefs.getString("data","{}") ?: "{}")
    val debts=root.optJSONArray("debts") ?: JSONArray()
-   val debt=(0..5).map { debts.optInt(it,0) }
-   val arr=root.optJSONArray("goals") ?: JSONArray()
-   val goals=(0 until arr.length()).map { i ->
-    val g=arr.getJSONObject(i); val d=g.getJSONArray("daily"); val c=g.getJSONArray("done")
-    Goal(g.getLong("id"),g.getString("title"),g.getInt("days"),(0..5).map{d.optInt(it)},(0..5).map{c.optInt(it)})
+   val goals=root.optJSONArray("goals") ?: JSONArray()
+   (0..5).map{debts.optInt(it,0)} to (0 until goals.length()).map { i ->
+    val g=goals.getJSONObject(i)
+    val remaining=g.optJSONArray("remaining")
+    val values=if(remaining!=null) (0..5).map{remaining.optInt(it,0)} else {
+     val daily=g.optJSONArray("daily") ?: JSONArray()
+     val done=g.optJSONArray("done") ?: JSONArray()
+     val days=g.optInt("days",0)
+     (0..5).map{(days*daily.optInt(it,0)-done.optInt(it,0)).coerceAtLeast(0)}
+    }
+    Goal(g.optLong("id",i.toLong()),g.optString("title","Nafile"),values)
    }
-   debt to goals
-  } catch (_:Exception) { List(6){0} to emptyList() }
+  } catch (_:Exception){List(6){0} to emptyList()}
  }
- fun save(debts:List<Int>,goals:List<Goal>) {
-  val root=JSONObject();root.put("debts",JSONArray(debts))
+ fun save(debts:List<Int>,goals:List<Goal>){
+  val root=JSONObject().put("debts",JSONArray(debts))
   val arr=JSONArray()
-  goals.forEach { g -> arr.put(JSONObject().put("id",g.id).put("title",g.title).put("days",g.days).put("daily",JSONArray(g.daily)).put("done",JSONArray(g.done))) }
+  goals.forEach{arr.put(JSONObject().put("id",it.id).put("title",it.title).put("remaining",JSONArray(it.remaining)))}
   root.put("goals",arr)
   prefs.edit().putString("data",root.toString()).apply()
  }
+ fun export():String=prefs.getString("data","{}") ?: "{}"
 }
-class MainActivity: ComponentActivity() {
- override fun onCreate(savedInstanceState:Bundle?) {super.onCreate(savedInstanceState)
+class MainActivity:ComponentActivity(){
+ override fun onCreate(savedInstanceState:Bundle?){
+  super.onCreate(savedInstanceState)
   val store=Store(this)
   setContent {
-   val initial=remember { store.read() }
-   var debts by remember { mutableStateOf(initial.first) }
-   var goals by remember { mutableStateOf(initial.second) }
-   var page by remember { mutableStateOf("Ana Sayfa") }
-   var editing by remember { mutableStateOf<Long?>(null) }
-   var title by remember { mutableStateOf("") }
-   var days by remember { mutableStateOf("30") }
-   var daily by remember { mutableStateOf(List(6){1}) }
-   var selected by remember { mutableIntStateOf(0) }
-   var amount by remember { mutableStateOf("1") }
-   var action by remember { mutableStateOf("Borç Ekle") }
-   var confirmDelete by remember { mutableStateOf<Long?>(null) }
-   fun persist(d:List<Int> = debts,g:List<Goal> = goals){ debts=d;goals=g;store.save(d,g) }
-   MaterialTheme(colorScheme=lightColorScheme(primary=green)) {
-    Column(Modifier.fillMaxSize().background(Color(0xFFF4F8F5))) {
-     Column(Modifier.fillMaxWidth().background(green).padding(18.dp)) {
-      Text("☪ Kaza Namazı",fontSize=24.sp,color=Color.White,fontWeight=FontWeight.Bold)
-      Text(page,color=Color.White)
+   val initial=remember{store.read()}
+   var debts by remember{mutableStateOf(initial.first)}
+   var goals by remember{mutableStateOf(initial.second)}
+   var expanded by remember{mutableStateOf<Long?>(null)}
+   var dialog by remember{mutableStateOf("")}
+   var target by remember{mutableStateOf<Long?>(null)}
+   var prayer by remember{mutableIntStateOf(0)}
+   var title by remember{mutableStateOf("")}
+   var amount by remember{mutableStateOf("")}
+   var confirm by remember{mutableIntStateOf(0)}
+   fun persist(d:List<Int> = debts,g:List<Goal> = goals){debts=d;goals=g;store.save(d,g)}
+   fun open(kind:String,id:Long?=null,index:Int=0){
+    dialog=kind;target=id;prayer=index;amount="";confirm=0
+    title=goals.find{it.id==id}?.title ?: ""
+   }
+   MaterialTheme(colorScheme=lightColorScheme(primary=green)){
+    Column(Modifier.fillMaxSize().background(Color.White)){
+     Box(Modifier.fillMaxWidth().background(green).padding(vertical=16.dp),contentAlignment=Alignment.Center){
+      Text("Namaz Borcu",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,
+       modifier=Modifier.pointerInput(Unit){detectTapGestures(onLongPress={
+        val intent=Intent(Intent.ACTION_SEND).apply {
+         type="application/json"
+         putExtra(Intent.EXTRA_TEXT,store.export())
+         putExtra(Intent.EXTRA_SUBJECT,"Namaz Borcu Yedeği")
+        }
+        startActivity(Intent.createChooser(intent,"Yedeği paylaş / Drive'a kaydet"))
+       })})
      }
-     LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-      when(page) {
-       "Ana Sayfa" -> {
-        item { Panel("Nafile Hedefleri (Kaza Borcundan Ayrı)") {
-         if(goals.isEmpty()) Text("Henüz nafile hedefi yok.")
-         goals.forEach { g ->
-          val total=g.days*g.daily.sum(); val completed=g.done.sum()
-          Text(g.title,fontWeight=FontWeight.Bold)
-          Text("$completed / $total tamamlandı")
-          if(total>0) LinearProgressIndicator(progress={completed.toFloat()/total},modifier=Modifier.fillMaxWidth())
-          Spacer(Modifier.height(8.dp))
+     LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=14.dp),contentPadding=PaddingValues(vertical=16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+      item {Text("Nafile Namazı Borcu",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color.Black)}
+      items(goals.size){i->
+       val g=goals[i]
+       Column {
+        Row(Modifier.fillMaxWidth().clickable{expanded=if(expanded==g.id)null else g.id}.padding(vertical=10.dp),
+         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+         Text(g.title,fontWeight=FontWeight.SemiBold,color=Color.Black,modifier=Modifier.weight(1f))
+         Text("${g.remaining.sum()}  ${if(expanded==g.id)"▴" else "▾"}",color=green)
+        }
+        if(expanded==g.id){
+         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+          TextButton(onClick={open("rename",g.id)}){Text("İsim Düzenle")}
+          TextButton(onClick={open("setGoal",g.id)}){Text("Borç Gir")}
+          TextButton(onClick={open("delete",g.id)}){Text("Sil")}
          }
-         Button(onClick={editing=null;title="";days="30";daily=List(6){1};page="Hedef Düzenle"}){Text("+ Nafile Hedefi Ekle")}
-        } }
-        item { Panel("Kaza Namazı Borçları") {
-         prayers.forEachIndexed { i,p -> Row(Modifier.fillMaxWidth().padding(5.dp),horizontalArrangement=Arrangement.SpaceBetween) { Text(p);Text("${debts[i]}",fontWeight=FontWeight.Bold) } }
-         Text("Toplam kalan: ${debts.sum()} namaz",color=green,fontWeight=FontWeight.Bold)
-         Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-          Button(onClick={action="Borç Ekle";page="Kaza İşlemi"},modifier=Modifier.weight(1f)){Text("Borç Ekle")}
-          Button(onClick={action="Kılınan Ekle";page="Kaza İşlemi"},modifier=Modifier.weight(1f)){Text("Kılınan Ekle")}
+         prayers.forEachIndexed{j,p->
+          PrayerRow(p,g.remaining[j]){open("nafileDone",g.id,j)}
          }
-        } }
-        
+        }
+        HorizontalDivider(color=Color(0xFFE5E7EB))
        }
-       "Kaza İşlemi" -> {
-        item { Panel(action) {
-         prayers.forEachIndexed { i,p -> Row(verticalAlignment=Alignment.CenterVertically) {
-          RadioButton(selected==i,onClick={selected=i});Text(p)
-         } }
-         OutlinedTextField(value=amount,onValueChange={amount=it.filter(Char::isDigit)},label={Text("Namaz adedi")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
-         Button(onClick={
-          val n=(amount.toIntOrNull() ?: 0).coerceAtLeast(0)
-          if(n>0){persist(debts.toMutableList().also { it[selected]=if(action=="Borç Ekle") it[selected]+n else (it[selected]-n).coerceAtLeast(0) });page="Ana Sayfa"}
-         }) { Text("Kaydet") }
-        } }
+      }
+      item {
+       Button(onClick={open("add")},shape=RoundedCornerShape(24.dp),
+        colors=ButtonDefaults.buttonColors(containerColor=lightGreen,contentColor=Color.Black),
+        contentPadding=PaddingValues(horizontal=14.dp,vertical=3.dp),
+        modifier=Modifier.height(34.dp)){
+        Text("Nafile Ekle",fontSize=13.sp)
        }
-       "Başlıklar" -> {
-        items(goals,key={it.id}) { g -> Panel(g.title) {
-         Text("${g.days} gün • ${g.done.sum()} / ${g.days*g.daily.sum()} tamamlandı")
-         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-          Button(onClick={editing=g.id;title=g.title;days=g.days.toString();daily=g.daily;page="Hedef Düzenle"}){Text("Düzenle")}
-          OutlinedButton(onClick={confirmDelete=g.id}){Text("Sil")}
-         }
-         if(confirmDelete==g.id) {
-          Text("Bu başlık ve tüm ilerleme kayıtları silinsin mi?")
-          Button(onClick={persist(g=goals.filterNot{it.id==g.id});confirmDelete=null}){Text("Silmeyi Onayla")}
-          TextButton(onClick={confirmDelete=null}){Text("Vazgeç")}
-         }
-        } }
-        item { Button(onClick={editing=null;title="";days="30";daily=List(6){1};page="Hedef Düzenle"}){Text("+ Yeni Başlık")} }
-       }
-       "Hedef Düzenle" -> {
-        item { Panel("Nafile Niyeti / Hedefi") {
-         OutlinedTextField(value=title,onValueChange={title=it},label={Text("Başlık (örn. Maaşa Zam Niyeti)")},modifier=Modifier.fillMaxWidth())
-         OutlinedTextField(value=days,onValueChange={days=it.filter(Char::isDigit)},label={Text("Gün sayısı")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
-         prayers.forEachIndexed { i,p ->
-          Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-           Text(p); Row(verticalAlignment=Alignment.CenterVertically) {
-            IconButton(onClick={daily=daily.toMutableList().also{it[i]=(it[i]-1).coerceAtLeast(0)}}){Text("−")}
-            Text("${daily[i]}")
-            IconButton(onClick={daily=daily.toMutableList().also{it[i]++}}){Text("+")}
-           }
-          }
-         }
-         Text("Toplam hedef: ${(days.toIntOrNull() ?: 0)*daily.sum()} namaz")
-         Button(onClick={
-          val n=days.toIntOrNull() ?: 0
-          if(title.isNotBlank() && n>0 && daily.sum()>0) {
-           val old=goals.find{it.id==editing}
-           val goal=Goal(editing ?: System.currentTimeMillis(),title.trim(),n,daily,old?.done?.mapIndexed{i,v->v.coerceAtMost(n*daily[i])} ?: List(6){0})
-           persist(g=if(old==null) goals+goal else goals.map{if(it.id==old.id)goal else it});page="Başlıklar"
-          }
-         }){Text("Kaydet")}
-        } }
-       }
-       "Nafile Kılınan" -> {
-        items(goals,key={it.id}) { g -> Panel(g.title) {
-         prayers.forEachIndexed { i,p ->
-          val limit=g.days*g.daily[i]
-          if(limit>0) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-           Text("$p: ${g.done[i]} / $limit")
-           Button(onClick={
-            val updated=g.copy(done=g.done.toMutableList().also{it[i]=(it[i]+1).coerceAtMost(limit)})
-            persist(g=goals.map{if(it.id==g.id)updated else it})
-           },enabled=g.done[i]<limit){Text("+1")}
-           TextButton(onClick={
-            val updated=g.copy(done=g.done.toMutableList().also{it[i]=(it[i]-1).coerceAtLeast(0)})
-            persist(g=goals.map{if(it.id==g.id)updated else it})
-           }){Text("−1")}
-          }
-         }
-        } }
+      }
+      item {Spacer(Modifier.height(18.dp));Text("Kaza Namazı Borçları",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color.Black)}
+      item {
+       Column {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
+         TextButton(onClick={open("kazaSet")}){Text("Borç Gir")}
+        }
+        prayers.forEachIndexed{i,p->PrayerRow(p,debts[i]){open("kazaDone",null,i)}}
        }
       }
      }
-     Row(Modifier.fillMaxWidth().background(Color.White).horizontalScroll(rememberScrollState()).padding(6.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-      listOf("Ana Sayfa","Nafile Kılınan","Başlıklar").forEach { name ->
-       TextButton(onClick={page=name}){Text(name,fontSize=13.sp)}
-      }
-     }
+     Text("Muhammed Yusuf OLGUN",modifier=Modifier.fillMaxWidth().padding(bottom=7.dp),
+      textAlign=TextAlign.Center,fontSize=11.sp,color=Color(0xFFCED1D3))
+    }
+    if(dialog.isNotEmpty()){
+     val kind=dialog
+     AlertDialog(onDismissRequest={dialog="";confirm=0},
+      title={Text(when(kind){"add"->"Nafile Ekle";"rename"->"Başlığı Düzenle";"delete"->"Başlığı Sil";"setGoal","kazaSet"->"Borç Gir";else->"Kılınan Namaz"})},
+      text={
+       Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+        if(kind=="add"||kind=="rename"){
+         OutlinedTextField(title,{title=it},label={Text("Başlık")},singleLine=true)
+        }
+        if(kind=="add"||kind=="setGoal"||kind=="kazaSet"||kind=="nafileDone"||kind=="kazaDone"){
+         OutlinedTextField(amount,{amount=it.filter(Char::isDigit)},label={Text(if(kind.endsWith("Done"))"Kılınan adet" else "Borç")},singleLine=true,
+          keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+        }
+        if(kind=="delete") Text("Bu başlık ve tüm borç kayıtları silinecek.")
+        if(confirm==1) Text("İşlemi ikinci kez onaylayın.",color=green,fontWeight=FontWeight.Bold)
+       }
+      },
+      confirmButton={
+       TextButton(onClick={
+        val n=amount.toIntOrNull()
+        val valid=when(kind){"add"->title.isNotBlank() && n!=null && n>=0;"rename"->title.isNotBlank();"delete"->true;else->n!=null && n>=0}
+        if(valid){
+         if(confirm==0){confirm=1}
+         else {
+          when(kind){
+           "add"->{val id=System.currentTimeMillis();persist(g=goals+Goal(id,title.trim(),List(6){n!!}));expanded=id}
+           "rename"->persist(g=goals.map{if(it.id==target)it.copy(title=title.trim()) else it})
+           "delete"->{persist(g=goals.filterNot{it.id==target});expanded=null}
+           "setGoal"->persist(g=goals.map{if(it.id==target)it.copy(remaining=List(6){n!!}) else it})
+           "kazaSet"->persist(d=List(6){n!!})
+           "nafileDone"->persist(g=goals.map{g->if(g.id==target)g.copy(remaining=g.remaining.toMutableList().also{it[prayer]=(it[prayer]-n!!).coerceAtLeast(0)}) else g})
+           "kazaDone"->persist(d=debts.toMutableList().also{it[prayer]=(it[prayer]-n!!).coerceAtLeast(0)})
+          }
+          dialog="";confirm=0
+         }
+        }
+       }){Text(if(confirm==0)"Onayla" else "İkinci Onay")}
+      },
+      dismissButton={TextButton(onClick={dialog="";confirm=0}){Text("İptal")}}
+     )
     }
    }
   }
  }
 }
-@Composable private fun Panel(title:String,content:@Composable ColumnScope.()->Unit) {
- Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color.White)) {
-  Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-   Text(title,color=green,fontSize=19.sp,fontWeight=FontWeight.Bold)
-   content()
-  }
+@Composable private fun PrayerRow(name:String,count:Int,onClick:()->Unit){
+ Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(horizontal=10.dp,vertical=12.dp),
+  horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+  Text(name,color=Color.Black)
+  Text(count.toString(),fontWeight=FontWeight.Bold,color=green)
  }
+ HorizontalDivider(color=Color(0xFFF0F0F0))
 }
