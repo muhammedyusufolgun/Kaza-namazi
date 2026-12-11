@@ -2,6 +2,7 @@ package com.olgun.kazanamazi
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.content.Context
@@ -65,6 +66,24 @@ private class Store(private val activity:ComponentActivity){
   prefs.edit().putString("data",root.toString()).apply()
  }
  fun export():String=prefs.getString("data","{}") ?: "{}"
+ fun importText(text:String):Pair<List<Int>,List<Goal>> {
+  val root=JSONObject(text)
+  val ds=root.getJSONArray("debts")
+  val gs=root.getJSONArray("goals")
+  require(ds.length()==6 && gs.length()<=1000)
+  val debts=(0..5).map{val v=ds.getInt(it);require(v>=0);v}
+  val goals=(0 until gs.length()).map { i ->
+   val g=gs.getJSONObject(i)
+   val values=g.getJSONArray("remaining")
+   require(values.length()==6)
+   val remaining=(0..5).map{val v=values.getInt(it);require(v>=0);v}
+   val title=g.getString("title").trim()
+   require(title.isNotEmpty())
+   Goal(g.getLong("id"),title,remaining)
+  }
+  save(debts,goals)
+  return debts to goals
+ }
 }
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){
@@ -72,11 +91,19 @@ class MainActivity:ComponentActivity(){
   val store=Store(this)
   setContent {
    val initial=remember{store.read()}
-   val backupLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+   val backupLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")){uri->
     if(uri!=null) try { contentResolver.openOutputStream(uri)?.use{it.write(store.export().toByteArray(Charsets.UTF_8))} } catch (_:Exception){}
+   }
+   var importedData by remember{mutableStateOf<Pair<List<Int>,List<Goal>>?>(null)}
+   val importLauncher=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+    if(uri!=null) try {
+     val content=contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use{it.readText()}
+     if(content!=null) importedData=store.importText(content)
+    } catch (_:Exception){}
    }
    var debts by remember{mutableStateOf(initial.first)}
    var goals by remember{mutableStateOf(initial.second)}
+   LaunchedEffect(importedData){importedData?.let{debts=it.first;goals=it.second}}
    var expanded by remember{mutableStateOf<Long?>(null)}
    var dialog by remember{mutableStateOf("")}
    var target by remember{mutableStateOf<Long?>(null)}
@@ -94,16 +121,35 @@ class MainActivity:ComponentActivity(){
     Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding()){
      Box(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=5.dp).background(green,RoundedCornerShape(16.dp)).padding(vertical=10.dp),contentAlignment=Alignment.Center){
       Text("Namaz Borcu",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,
-       modifier=Modifier.pointerInput(Unit){awaitEachGesture {
-        awaitFirstDown(requireUnconsumed=false)
-        val released=withTimeoutOrNull(3000L){waitForUpOrCancellation()}
-        if(released==null){
-         val vibrator=getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-         vibrator.vibrate(VibrationEffect.createOneShot(35L,VibrationEffect.DEFAULT_AMPLITUDE))
-         backupLauncher.launch("Namaz-Borcu-Yedek.json")
-         waitForUpOrCancellation()
+       modifier=Modifier.pointerInput(Unit){
+        var tapCount=0
+        var lastTap=0L
+        awaitEachGesture {
+         awaitFirstDown(requireUnconsumed=false)
+         val released=withTimeoutOrNull(3000L){waitForUpOrCancellation()}
+         if(released==null){
+          tapCount=0
+          try {
+           val vibrator=getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+           if(vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createOneShot(35L,VibrationEffect.DEFAULT_AMPLITUDE))
+          } catch (_:Exception){}
+          importLauncher.launch(arrayOf("text/plain","application/json","*/*"))
+          waitForUpOrCancellation()
+         } else {
+          val now=SystemClock.uptimeMillis()
+          tapCount=if(now-lastTap<=650L)tapCount+1 else 1
+          lastTap=now
+          if(tapCount>=3){
+           tapCount=0
+           try {
+            val vibrator=getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            if(vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createOneShot(35L,VibrationEffect.DEFAULT_AMPLITUDE))
+           } catch (_:Exception){}
+           backupLauncher.launch("Namaz-Borcu.txt")
+          }
+         }
         }
-       }})
+       })
      }
      LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=14.dp),contentPadding=PaddingValues(vertical=16.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
       item {Text("Nafile Namazı Borcu",modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center,fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color(0xFFC62828))}
