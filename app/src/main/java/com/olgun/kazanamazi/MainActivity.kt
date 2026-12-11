@@ -102,7 +102,7 @@ class MainActivity:ComponentActivity(){
          backupLauncher.launch("Namaz-Borcu-Yedek.json")
          waitForUpOrCancellation()
         }
-       }}
+       }})
      }
      LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=14.dp),contentPadding=PaddingValues(vertical=16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
       item {Text("Nafile Namazı Borcu",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color.Black)}
