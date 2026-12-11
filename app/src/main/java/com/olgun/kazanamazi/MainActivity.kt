@@ -92,7 +92,7 @@ class MainActivity:ComponentActivity(){
    }
    MaterialTheme(colorScheme=lightColorScheme(primary=green)){
     Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding()){
-     Box(Modifier.fillMaxWidth().background(green).padding(top=44.dp,bottom=16.dp),contentAlignment=Alignment.Center){
+     Box(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=5.dp).background(green,RoundedCornerShape(16.dp)).padding(vertical=10.dp),contentAlignment=Alignment.Center){
       Text("Namaz Borcu",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold,
        modifier=Modifier.pointerInput(Unit){awaitEachGesture {
         awaitFirstDown(requireUnconsumed=false)
@@ -114,8 +114,8 @@ class MainActivity:ComponentActivity(){
           awaitFirstDown(requireUnconsumed=false)
           val released=withTimeoutOrNull(2000L){waitForUpOrCancellation()}
           if(released==null){
-           val vibrator=getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-           vibrator.vibrate(VibrationEffect.createOneShot(35L,VibrationEffect.DEFAULT_AMPLITUDE))
+           try { val vibrator=getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+           if(vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createOneShot(35L,VibrationEffect.DEFAULT_AMPLITUDE)) } catch (_:Exception) {}
            open("rename",g.id)
            waitForUpOrCancellation()
           } else if(released!=null){expanded=if(expanded==g.id)null else g.id}
