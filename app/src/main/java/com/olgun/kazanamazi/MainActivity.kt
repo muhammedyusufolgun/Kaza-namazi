@@ -105,8 +105,8 @@ class MainActivity:ComponentActivity(){
         }
        }})
      }
-     LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=14.dp),contentPadding=PaddingValues(vertical=16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-      item {Text("Nafile Namazı Borcu",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color.Black)}
+     LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal=14.dp),contentPadding=PaddingValues(vertical=16.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+      item {Text("Nafile Namazı Borcu",modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center,fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color.Black)}
       items(goals.size){i->
        val g=goals[i]
        Column {
@@ -119,7 +119,7 @@ class MainActivity:ComponentActivity(){
            open("rename",g.id)
            waitForUpOrCancellation()
           } else if(released!=null){expanded=if(expanded==g.id)null else g.id}
-         }}.padding(vertical=10.dp),
+         }}.padding(vertical=5.dp),
          verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
          Text(g.title,fontWeight=FontWeight.SemiBold,color=Color.Black,modifier=Modifier.weight(1f))
          Text("${g.remaining.sum()}  ${if(expanded==g.id)"▴" else "▾"}",color=green)
@@ -136,7 +136,6 @@ class MainActivity:ComponentActivity(){
              waitForUpOrCancellation()
             } else if(released!=null){open("rename",g.id)}
            }}.padding(10.dp)){Text("İsmi Düzenle/Sil",color=green,fontSize=14.sp)}
-          TextButton(onClick={open("delete",g.id)}){Text("Sil")}
          }
          prayers.forEachIndexed{j,p->
           PrayerRow(p,g.remaining[j]){open("nafileDone",g.id,j)}
@@ -153,13 +152,14 @@ class MainActivity:ComponentActivity(){
         Text("Nafile Ekle",fontSize=13.sp)
        }
       }
-      item {Spacer(Modifier.height(18.dp));Text("Kaza Namazı Borçları",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color.Black)}
+      item {Spacer(Modifier.height(28.dp));Text("Kaza Namazı Borçları",modifier=Modifier.fillMaxWidth(),textAlign=TextAlign.Center,fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color(0xFF1976D2))}
       item {
        Column {
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
-         TextButton(onClick={open("kazaSet")}){Text("Borç Gir")}
-        }
         prayers.forEachIndexed{i,p->PrayerRow(p,debts[i]){open("kazaDone",null,i)}}
+        Button(onClick={open("kazaSet")},shape=RoundedCornerShape(22.dp),
+         colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFD9F3EA),contentColor=Color.Black),
+         contentPadding=PaddingValues(horizontal=13.dp,vertical=2.dp),
+         modifier=Modifier.padding(top=5.dp).height(32.dp)){Text("Borç Gir",fontSize=13.sp)}
        }
       }
      }
@@ -212,7 +212,7 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable private fun PrayerRow(name:String,count:Int,onClick:()->Unit){
- Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(horizontal=10.dp,vertical=12.dp),
+ Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(horizontal=10.dp,vertical=6.dp),
   horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
   Text(name,color=Color.Black)
   Text(count.toString(),fontWeight=FontWeight.Bold,color=green)
